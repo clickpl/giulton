@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>기울톤 프로토타입</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* 한 화면 악기: 위에서부터 얼굴 → 음계 자 → 설정 → 연주 패드. 코발트 바탕 한 가지 테마로 고정. */
+:root {
+  color-scheme: light;
+  --bg: #2b3fbf;
+  --bg-deep: #1f2e94;
+  --panel: #3a50d6;
+  --ink: #fff8e6;
+  --ink-soft: rgba(255, 248, 230, .66);
+  --line: rgba(255, 248, 230, .26);
+  --creature: #ffd84a;
+  --creature-shade: #f0bd1f;
+  --hot: #ff6b4a;
+  --mouth: #7a1420;
+  --font-display: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 16px 16px;
+  max-width: 520px;
+  margin: 0 auto;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 3px solid var(--creature); outline-offset: 2px; }
+
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  margin: 0;
+  letter-spacing: .01em;
+}
+.readout {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  opacity: .45;
+  transition: opacity .12s;
+}
+.readout.on { opacity: 1; }
+.readout small { font-family: var(--font-body); font-size: 12px; color: var(--ink-soft); }
+
+.stage {
+  flex: 1 1 150px;
+  min-height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.stage svg { height: 100%; max-height: 240px; width: auto; max-width: 100%; overflow: visible; }
+#creature { transform-origin: 100px 110px; transition: transform .08s linear; }
+
+/* 음계 자 */
+.ruler {
+  position: relative;
+  height: 46px;
+  margin: 0 12px;
+  flex: none;
+}
+.ruler::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 13px;
+  height: 2px;
+  background: var(--line);
+}
+.tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+.tick::before {
+  content: "";
+  width: 2px; height: 10px;
+  margin-top: 9px;
+  background: var(--line);
+  border-radius: 1px;
+}
+.tick.on { color: var(--creature); }
+.tick.on::before { background: var(--creature); }
+#marker {
+  position: absolute;
+  top: 5px;
+  width: 18px; height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: var(--hot);
+  border: 3px solid var(--ink);
+  left: 50%;
+}
+
+/* 설정 */
+.controls { display: flex; flex-direction: column; gap: 8px; flex: none; }
+.seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-deep);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+.seg button {
+  border: 0;
+  background: transparent;
+  border-radius: 10px;
+  padding: 9px 8px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg-deep); }
+.seg button:disabled { opacity: .4; cursor: not-allowed; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip {
+  border: 1.5px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--creature); border-color: var(--creature); color: var(--bg-deep); font-weight: 600; }
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.stepper button { border: 0; background: transparent; padding: 7px 13px; cursor: pointer; font-weight: 600; }
+.stepper span { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* 연주 패드 */
+#pad {
+  position: relative;
+  flex: 2 1 190px;
+  min-height: 170px;
+  border-radius: 24px;
+  background: var(--panel);
+  border: 2px dashed var(--line);
+  touch-action: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+}
+#pad.live { border-style: solid; border-color: var(--creature); background: #4259e0; }
+#hint { font-family: var(--font-display); font-size: 18px; margin: 0; pointer-events: none; }
+#sub { margin: 0; color: var(--ink-soft); max-width: 30ch; pointer-events: none; text-wrap: balance; }
+#start {
+  border: 0;
+  background: var(--creature);
+  color: var(--bg-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  padding: 14px 34px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--creature-shade);
+}
+#start:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--creature-shade); }
+.ring, .dot { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
+.ring { width: 180px; height: 180px; margin: -90px 0 0 -90px; border: 2px solid var(--line); }
+.dot { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: var(--creature); opacity: .9; }
+#pad.live .ring, #pad.live .dot { display: block; }
+#notice {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  min-height: 1.45em;
+  text-align: center;
+  text-wrap: balance;
+}
+#notice.warn { color: var(--creature); }
+@media (prefers-reduced-motion: reduce) {
+  #creature, .readout { transition: none; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>기울톤</h1>
+  <div class="readout" id="readout" aria-live="off"><span id="noteName">도</span><small id="noteCode">C4</small></div>
+</header>
+
+<div class="stage" aria-hidden="true">
+  <svg viewBox="0 0 200 210">
+    <g id="creature">
+      <ellipse cx="100" cy="200" rx="56" ry="7" fill="#1f2e94" opacity=".55"/>
+      <path d="M78 34 Q70 12 84 8" fill="none" stroke="#f0bd1f" stroke-width="6" stroke-linecap="round"/>
+      <circle cx="85" cy="8" r="7" fill="#ff6b4a"/>
+      <rect x="28" y="30" width="144" height="160" rx="62" fill="#ffd84a"/>
+      <path d="M28 128 v0 a62 62 0 0 0 62 62 h20 a62 62 0 0 0 62 -62 q-30 40 -72 40 t-72 -40z" fill="#f0bd1f" opacity=".55"/>
+      <g id="brows" fill="none" stroke="#1f2e94" stroke-width="5" stroke-linecap="round">
+        <path d="M58 76 q11 -7 22 0"/>
+        <path d="M120 76 q11 -7 22 0"/>
+      </g>
+      <circle cx="69" cy="96" r="9" fill="#1f2e94"/>
+      <circle cx="131" cy="96" r="9" fill="#1f2e94"/>
+      <circle cx="72" cy="93" r="3" fill="#fff8e6"/>
+      <circle cx="134" cy="93" r="3" fill="#fff8e6"/>
+      <ellipse cx="48" cy="120" rx="10" ry="6" fill="#ff6b4a" opacity=".55"/>
+      <ellipse cx="152" cy="120" rx="10" ry="6" fill="#ff6b4a" opacity=".55"/>
+      <clipPath id="mouthClip"><ellipse id="mouthClipShape" cx="100" cy="138" rx="18" ry="3"/></clipPath>
+      <ellipse id="mouth" cx="100" cy="138" rx="18" ry="3" fill="#7a1420"/>
+      <ellipse id="tongue" cx="100" cy="168" rx="16" ry="14" fill="#ff6b4a" clip-path="url(#mouthClip)"/>
+    </g>
+  </svg>
+</div>
+
+<div class="ruler" id="ruler" aria-hidden="true"><div id="marker"></div></div>
+
+<div class="controls">
+  <div class="seg" role="group" aria-label="연주 모드">
+    <button type="button" id="modeTouch" aria-pressed="true">터치 모드</button>
+    <button type="button" id="modeWrist" aria-pressed="false">손목 모드</button>
+  </div>
+  <div class="row">
+    <button type="button" class="chip" id="snap" aria-pressed="true">음정 스냅 켜짐</button>
+    <div class="stepper" role="group" aria-label="옥타브">
+      <button type="button" id="octDown" aria-label="옥타브 내리기">−</button>
+      <span id="octLabel">옥타브 0</span>
+      <button type="button" id="octUp" aria-label="옥타브 올리기">+</button>
+    </div>
+    <button type="button" class="chip" id="zero">영점 맞추기</button>
+  </div>
+</div>
+
+<div id="pad">
+  <div class="ring" id="ring"></div>
+  <div class="dot" id="dot"></div>
+  <button type="button" id="start">시작하기</button>
+  <p id="hint" hidden></p>
+  <p id="sub">소리와 기울기 센서를 켭니다</p>
+</div>
+
+<p id="notice" role="status"></p>
+
+<script>
+(function () {
+  'use strict';
+
+  var SCALE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19];
+  var NAMES = ['도', '레', '미', '파', '솔', '라', '시', '도', '레', '미', '파', '솔'];
+  var LETTERS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  var RANGE = 19;          // 반음 수: 도4 ~ 솔5
+  var TILT_SPAN = 60;      // 전체 음역에 쓰는 기울기 각도
+  var ROLL_SPAN = 35;      // 입이 다 벌어지는 손목 회전 각도
+  var DRAG_SPAN = 90;      // 입이 다 벌어지는 드래그 거리(px)
+
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = $('pad'), startBtn = $('start'), hint = $('hint'), sub = $('sub'), notice = $('notice');
+  var ring = $('ring'), dot = $('dot'), marker = $('marker'), ruler = $('ruler');
+  var readout = $('readout'), noteName = $('noteName'), noteCode = $('noteCode');
+  var mouthEl = $('mouth'), mouthClip = $('mouthClipShape'), brows = $('brows'), creature = $('creature');
+  var modeTouch = $('modeTouch'), modeWrist = $('modeWrist'), snapBtn = $('snap');
+  var octLabel = $('octLabel');
+
+  var state = {
+    started: false, mode: 'touch', snap: true, octave: 0,
+    sensor: null,            // null: 확인 중, true: 사용 가능, false: 사용 불가
+    beta: 0, gamma: 0, beta0: null, gamma0: 0, needZero: true,
+    playing: false, pointer: null, sx: 0, sy: 0, cx: 0, cy: 0,
+    pos: 0.5
+  };
+
+  // 음계 자 눈금
+  var ticks = SCALE.map(function (s, i) {
+    var t = document.createElement('div');
+    t.className = 'tick';
+    t.style.left = (s / RANGE * 100) + '%';
+    t.textContent = NAMES[i];
+    ruler.appendChild(t);
+    return t;
+  });
+
+  // ---------- 소리 ----------
+  var ctx, osc1, osc2, f1, f2, lp, amp, lfoGain;
+
+  function buildAudio() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    ctx = new AC();
+    osc1 = ctx.createOscillator(); osc1.type = 'sawtooth';
+    osc2 = ctx.createOscillator(); osc2.type = 'square';
+    var g1 = ctx.createGain(); g1.gain.value = 0.6;
+    var g2 = ctx.createGain(); g2.gain.value = 0.25;
+    osc1.connect(g1); osc2.connect(g2);
+
+    f1 = ctx.createBiquadFilter(); f1.type = 'bandpass'; f1.Q.value = 4;
+    f2 = ctx.createBiquadFilter(); f2.type = 'bandpass'; f2.Q.value = 7;
+    lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.7;
+    var f1g = ctx.createGain(); f1g.gain.value = 1.6;
+    var f2g = ctx.createGain(); f2g.gain.value = 0.9;
+    var lpg = ctx.createGain(); lpg.gain.value = 0.22;
+
+    [g1, g2].forEach(function (g) { g.connect(f1); g.connect(f2); g.connect(lp); });
+    amp = ctx.createGain(); amp.gain.value = 0;
+    f1.connect(f1g); f1g.connect(amp);
+    f2.connect(f2g); f2g.connect(amp);
+    lp.connect(lpg); lpg.connect(amp);
+
+    var comp = ctx.createDynamicsCompressor();
+    amp.connect(comp); comp.connect(ctx.destination);
+
+    var lfo = ctx.createOscillator(); lfo.frequency.value = 5.6;
+    lfoGain = ctx.createGain(); lfoGain.gain.value = 0;
+    lfo.connect(lfoGain); lfoGain.connect(osc1.detune); lfoGain.connect(osc2.detune);
+
+    osc1.start(); osc2.start(); lfo.start();
+  }
+
+  function setAudio(freq, mouth, vib, on) {
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    var glide = state.snap ? 0.022 : 0.012;
+    osc1.frequency.setTargetAtTime(freq, t, glide);
+    osc2.frequency.setTargetAtTime(freq, t, glide);
+    f1.frequency.setTargetAtTime(330 + 620 * mouth, t, 0.02);   // 우 → 아
+    f2.frequency.setTargetAtTime(820 + 700 * mouth, t, 0.02);
+    lp.frequency.setTargetAtTime(500 + 1900 * mouth, t, 0.02);
+    lfoGain.gain.setTargetAtTime(vib * 42, t, 0.04);
+    amp.gain.setTargetAtTime(on ? 0.42 + 0.4 * mouth : 0, t, on ? 0.012 : 0.045);
+  }
+
+  // ---------- 센서 ----------
+  function onOrient(e) {
+    if (e.beta === null || e.gamma === null || isNaN(e.beta)) return;
+    if (state.sensor !== true) { state.sensor = true; refreshUi(); }
+    if (state.beta0 === null || state.needZero) {
+      state.beta = e.beta; state.gamma = e.gamma;
+      state.beta0 = e.beta; state.gamma0 = e.gamma; state.needZero = false;
+      return;
+    }
+    state.beta += (e.beta - state.beta) * 0.3;     // 떨림 완화
+    state.gamma += (e.gamma - state.gamma) * 0.3;
+  }
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+  // ---------- 매 프레임 ----------
+  function frame() {
+    var useTilt = state.sensor === true;
+    var dx = state.cx - state.sx, dy = state.cy - state.sy;
+    var drag = clamp01(Math.sqrt(dx * dx + dy * dy) / DRAG_SPAN);
+    var mouth = 0, vib = 0, pos = state.pos;
+
+    if (useTilt) {
+      pos = clamp01(0.5 + (state.beta - state.beta0) / TILT_SPAN);
+      if (state.mode === 'wrist') {
+        mouth = clamp01(Math.abs(state.gamma - state.gamma0) / ROLL_SPAN);
+        vib = state.playing ? drag : 0;
+      } else {
+        mouth = state.playing ? drag : 0;
+      }
+    } else if (state.playing) {
+      var r = pad.getBoundingClientRect();
+      pos = clamp01((state.cx - r.left - 28) / (r.width - 56));
+      mouth = clamp01(Math.abs(dy) / DRAG_SPAN);
+    }
+    state.pos = pos;
+
+    var semis = pos * RANGE, idx = 0, best = 99;
+    for (var i = 0; i < SCALE.length; i++) {
+      var d = Math.abs(SCALE[i] - semis);
+      if (d < best) { best = d; idx = i; }
+    }
+    if (state.snap) semis = SCALE[idx];
+    var midi = 60 + 12 * state.octave + semis;
+    var freq = 440 * Math.pow(2, (midi - 69) / 12);
+
+    setAudio(freq, mouth, vib, state.playing);
+
+    // 화면
+    marker.style.left = (semis / RANGE * 100) + '%';
+    for (var k = 0; k < ticks.length; k++) ticks[k].classList.toggle('on', k === idx && best < 0.5);
+    var nearest = Math.round(midi);
+    noteName.textContent = NAMES[idx];
+    noteCode.textContent = LETTERS[((nearest % 12) + 12) % 12] + (Math.floor(nearest / 12) - 1);
+    readout.classList.toggle('on', state.playing);
+
+    var open = state.playing ? 0.12 + 0.88 * mouth : (state.mode === 'wrist' && useTilt ? mouth * 0.5 : 0);
+    var rx = 18 + 8 * open, ry = 3 + 27 * open;
+    mouthEl.setAttribute('rx', rx); mouthEl.setAttribute('ry', ry);
+    mouthClip.setAttribute('rx', rx); mouthClip.setAttribute('ry', ry);
+    brows.setAttribute('transform', 'translate(0,' + (4 - pos * 12).toFixed(1) + ')');
+    var lean = useTilt && state.mode === 'wrist' ? Math.max(-14, Math.min(14, (state.gamma - state.gamma0) * 0.4)) : 0;
+    creature.style.transform = 'rotate(' + lean.toFixed(1) + 'deg) scale(' + (state.playing ? 1.04 : 1) + ')';
+
+    if (state.playing) {
+      var pr = pad.getBoundingClientRect();
+      ring.style.left = (state.sx - pr.left) + 'px'; ring.style.top = (state.sy - pr.top) + 'px';
+      dot.style.left = (state.cx - pr.left) + 'px'; dot.style.top = (state.cy - pr.top) + 'px';
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- 안내 문구 ----------
+  function refreshUi() {
+    modeTouch.setAttribute('aria-pressed', String(state.mode === 'touch'));
+    modeWrist.setAttribute('aria-pressed', String(state.mode === 'wrist'));
+    snapBtn.setAttribute('aria-pressed', String(state.snap));
+    snapBtn.textContent = state.snap ? '음정 스냅 켜짐' : '음정 스냅 꺼짐';
+    octLabel.textContent = '옥타브 ' + (state.octave > 0 ? '+' : '') + state.octave;
+    if (!state.started) return;
+
+    if (state.sensor === false) {
+      modeWrist.disabled = true;
+      hint.textContent = '누르고 좌우로 문질러 보세요';
+      sub.textContent = '좌우는 음정, 위아래로 밀면 입이 벌어져요';
+      notice.textContent = '이 화면에서는 기울기 센서를 쓸 수 없어서 좌우 터치로 음을 바꿉니다.';
+      notice.className = 'warn';
+    } else {
+      modeWrist.disabled = false;
+      if (state.mode === 'wrist') {
+        hint.textContent = '누르고 손목을 비틀어 보세요';
+        sub.textContent = '앞뒤 기울기는 음정, 좌우 회전은 입, 밀면 떨림';
+      } else {
+        hint.textContent = '누르고 기울여 보세요';
+        sub.textContent = '앞뒤 기울기는 음정, 손가락을 밀면 입이 벌어져요';
+      }
+      notice.textContent = state.sensor === true ? '기울기 센서 연결됨. 편한 각도에서 영점 맞추기를 누르세요.' : '기울기 센서 확인 중';
+      notice.className = '';
+    }
+  }
+
+  // ---------- 조작 ----------
+  startBtn.addEventListener('click', function () {
+    try {
+      buildAudio();
+      ctx.resume();
+    } catch (err) {
+      notice.textContent = '이 브라우저에서는 소리를 켤 수 없어요. 다른 브라우저로 열어 보세요.';
+      notice.className = 'warn';
+      return;
+    }
+    var ask = Promise.resolve('granted');
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      ask = DeviceOrientationEvent.requestPermission().catch(function () { return 'denied'; });
+    }
+    ask.then(function (res) {
+      if (res === 'granted') {
+        window.addEventListener('deviceorientation', onOrient);
+        setTimeout(function () { if (state.sensor === null) { state.sensor = false; state.mode = 'touch'; refreshUi(); } }, 1500);
+      } else {
+        state.sensor = false; state.mode = 'touch';
+      }
+      refreshUi();
+    });
+    state.started = true;
+    startBtn.hidden = true;
+    hint.hidden = false;
+    refreshUi();
+  });
+
+  pad.addEventListener('pointerdown', function (e) {
+    if (!state.started || state.pointer !== null) return;
+    state.pointer = e.pointerId;
+    try { pad.setPointerCapture(e.pointerId); } catch (err) {}
+    state.sx = state.cx = e.clientX; state.sy = state.cy = e.clientY;
+    state.playing = true;
+    pad.classList.add('live');
+    if (ctx && ctx.state !== 'running') ctx.resume();
+    e.preventDefault();
+  });
+  pad.addEventListener('pointermove', function (e) {
+    if (e.pointerId !== state.pointer) return;
+    state.cx = e.clientX; state.cy = e.clientY;
+  });
+  function release(e) {
+    if (e.pointerId !== state.pointer) return;
+    state.pointer = null; state.playing = false;
+    pad.classList.remove('live');
+  }
+  pad.addEventListener('pointerup', release);
+  pad.addEventListener('pointercancel', release);
+  pad.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  modeTouch.addEventListener('click', function () { state.mode = 'touch'; refreshUi(); });
+  modeWrist.addEventListener('click', function () { state.mode = 'wrist'; state.needZero = true; refreshUi(); });
+  snapBtn.addEventListener('click', function () { state.snap = !state.snap; refreshUi(); });
+  $('octDown').addEventListener('click', function () { state.octave = Math.max(-2, state.octave - 1); refreshUi(); });
+  $('octUp').addEventListener('click', function () { state.octave = Math.min(2, state.octave + 1); refreshUi(); });
+  $('zero').addEventListener('click', function () { state.needZero = true; });
+
+  refreshUi();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
