@@ -259,7 +259,7 @@ h1 {
 <div class="controls">
   <div class="seg" role="group" aria-label="연주 모드">
     <button type="button" id="modeTouch" aria-pressed="true">터치 모드</button>
-    <button type="button" id="modeWrist" aria-pressed="false">손목 모드</button>
+    <button type="button" id="modeWrist" aria-pressed="false">기울기 모드</button>
   </div>
   <div class="row">
     <button type="button" class="chip" id="snap" aria-pressed="true">음정 스냅 켜짐</button>
@@ -385,19 +385,15 @@ h1 {
 
   // ---------- 매 프레임 ----------
   function frame() {
-    var useTilt = state.sensor === true;
+    var useTilt = state.sensor === true && state.mode === 'wrist';   // 터치 모드는 기울기를 쓰지 않음
     var dx = state.cx - state.sx, dy = state.cy - state.sy;
     var drag = clamp01(Math.sqrt(dx * dx + dy * dy) / DRAG_SPAN);
     var mouth = 0, vib = 0, pos = state.pos;
 
     if (useTilt) {
       pos = clamp01(0.5 + (state.beta - state.beta0) / TILT_SPAN);
-      if (state.mode === 'wrist') {
-        mouth = clamp01(Math.abs(state.gamma - state.gamma0) / ROLL_SPAN);
-        vib = state.playing ? drag : 0;
-      } else {
-        mouth = state.playing ? drag : 0;
-      }
+      mouth = clamp01(Math.abs(state.gamma - state.gamma0) / ROLL_SPAN);
+      vib = state.playing ? drag : 0;
     } else if (state.playing) {
       var r = pad.getBoundingClientRect();
       pos = clamp01((state.cx - r.left - 28) / (r.width - 56));
@@ -424,12 +420,12 @@ h1 {
     noteCode.textContent = LETTERS[((nearest % 12) + 12) % 12] + (Math.floor(nearest / 12) - 1);
     readout.classList.toggle('on', state.playing);
 
-    var open = state.playing ? 0.12 + 0.88 * mouth : (state.mode === 'wrist' && useTilt ? mouth * 0.5 : 0);
+    var open = state.playing ? 0.12 + 0.88 * mouth : (useTilt ? mouth * 0.5 : 0);
     var rx = 18 + 8 * open, ry = 3 + 27 * open;
     mouthEl.setAttribute('rx', rx); mouthEl.setAttribute('ry', ry);
     mouthClip.setAttribute('rx', rx); mouthClip.setAttribute('ry', ry);
     brows.setAttribute('transform', 'translate(0,' + (4 - pos * 12).toFixed(1) + ')');
-    var lean = useTilt && state.mode === 'wrist' ? Math.max(-14, Math.min(14, (state.gamma - state.gamma0) * 0.4)) : 0;
+    var lean = useTilt ? Math.max(-14, Math.min(14, (state.gamma - state.gamma0) * 0.4)) : 0;
     creature.style.transform = 'rotate(' + lean.toFixed(1) + 'deg) scale(' + (state.playing ? 1.04 : 1) + ')';
 
     if (state.playing) {
@@ -449,22 +445,19 @@ h1 {
     octLabel.textContent = '옥타브 ' + (state.octave > 0 ? '+' : '') + state.octave;
     if (!state.started) return;
 
-    if (state.sensor === false) {
-      modeWrist.disabled = true;
+    modeWrist.disabled = state.sensor === false;
+    if (state.mode === 'wrist') {
+      hint.textContent = '누르고 기울여 보세요';
+      sub.textContent = '앞뒤 기울기는 음정, 손목을 비틀면 입, 밀면 떨림';
+    } else {
       hint.textContent = '누르고 좌우로 문질러 보세요';
       sub.textContent = '좌우는 음정, 위아래로 밀면 입이 벌어져요';
-      notice.textContent = '이 화면에서는 기울기 센서를 쓸 수 없어서 좌우 터치로 음을 바꿉니다.';
+    }
+    if (state.sensor === false) {
+      notice.textContent = '이 화면에서는 기울기 센서를 쓸 수 없어서 터치 모드만 됩니다.';
       notice.className = 'warn';
     } else {
-      modeWrist.disabled = false;
-      if (state.mode === 'wrist') {
-        hint.textContent = '누르고 손목을 비틀어 보세요';
-        sub.textContent = '앞뒤 기울기는 음정, 좌우 회전은 입, 밀면 떨림';
-      } else {
-        hint.textContent = '누르고 기울여 보세요';
-        sub.textContent = '앞뒤 기울기는 음정, 손가락을 밀면 입이 벌어져요';
-      }
-      notice.textContent = state.sensor === true ? '기울기 센서 연결됨. 편한 각도에서 영점 맞추기를 누르세요.' : '기울기 센서 확인 중';
+      notice.textContent = state.mode !== 'wrist' ? '' : (state.sensor === true ? '편한 각도에서 영점 맞추기를 누르세요.' : '기울기 센서 확인 중');
       notice.className = '';
     }
   }
