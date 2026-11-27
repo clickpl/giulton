@@ -1,0 +1,304 @@
+/* 한 화면 악기. 위에서부터 광고 자리 → 제목과 모드 → 모드별 화면(터치: 얼굴과 가로 음계, 기울기: 수평선과 세로 음계) → 스냅 → 연주 패드.
+   코발트 바탕 한 가지 테마로 고정. */
+:root {
+  color-scheme: light;
+  --bg: #2b3fbf;
+  --bg-deep: #1f2e94;
+  --panel: #3a50d6;
+  --ink: #fff8e6;
+  --ink-soft: rgba(255, 248, 230, .66);
+  --line: rgba(255, 248, 230, .26);
+  --creature: #ffd84a;
+  --creature-shade: #f0bd1f;
+  --hot: #ff6b4a;
+  --font-display: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  max-width: 520px;
+  margin: 0 auto;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 3px solid var(--creature); outline-offset: 2px; }
+
+.ad {
+  flex: none;
+  height: 40px;
+  border: 1.5px dashed var(--line);
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--ink-soft);
+  letter-spacing: .08em;
+}
+
+header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  margin: 0;
+}
+.head-actions { display: flex; gap: 8px; }
+.chip {
+  border: 1.5px solid var(--line);
+  background: transparent;
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip[aria-pressed="true"] { background: var(--creature); border-color: var(--creature); color: var(--bg-deep); font-weight: 600; }
+#modeBtn { background: var(--ink); border-color: var(--ink); color: var(--bg-deep); font-weight: 600; }
+
+/* 모드별 화면 */
+.stage {
+  position: relative;
+  flex: 3 1 210px;
+  min-height: 200px;
+  display: flex;
+  flex-direction: column;
+}
+/* 세로 음계는 반음 사이가 글자 높이(12px)보다 넓어야 미·파가 겹치지 않는다: (300 - 52) / 19 = 13px */
+.stage.tilt { min-height: 300px; }
+.readout {
+  position: absolute;
+  top: 8px; left: 12px;
+  z-index: 2;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  opacity: .45;
+  pointer-events: none;
+}
+.readout.on { opacity: 1; }
+.readout small { font-family: var(--font-body); font-size: 12px; color: var(--ink-soft); }
+
+#viewTouch { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.face { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.face svg { height: 100%; max-height: 230px; width: auto; max-width: 100%; overflow: visible; }
+#creature { transform-origin: 100px 110px; }
+
+.ruler { position: relative; height: 46px; margin: 0 16px; flex: none; }
+.ruler::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 13px;
+  height: 2px;
+  background: var(--line);
+}
+.tick {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.tick::before {
+  content: "";
+  width: 2px; height: 10px;
+  margin-top: 9px;
+  background: var(--line);
+  border-radius: 1px;
+}
+.tick.minor::before { height: 5px; margin-top: 11px; }
+.tick.on { color: var(--creature); }
+.tick.on::before { background: var(--creature); }
+#marker {
+  position: absolute;
+  top: 5px;
+  width: 18px; height: 18px;
+  margin-left: -9px;
+  border-radius: 50%;
+  background: var(--hot);
+  border: 3px solid var(--ink);
+  left: 50%;
+  z-index: 1;
+}
+
+#viewTilt {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: var(--bg-deep);
+  border: 1.5px solid var(--line);
+}
+#water {
+  position: absolute;
+  left: -100%;
+  width: 300%;
+  height: 300%;
+  top: 50%;
+  transform-origin: 50% 0;
+  border-top: 3px solid var(--creature);
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 216, 74, .22) 0 3px, transparent 3px 14px),
+    rgba(58, 80, 214, .8);
+}
+.pill {
+  position: absolute;
+  left: 50%;
+  top: 10px; bottom: 10px;
+  width: 56px;
+  margin-left: -28px;
+  border-radius: 28px;
+  background: var(--bg);
+  border: 2px solid var(--ink);
+}
+#pillInner { position: absolute; left: 0; right: 0; top: 16px; bottom: 16px; }
+.vtick {
+  position: absolute;
+  left: 0; right: 0;
+  text-align: center;
+  transform: translateY(50%);
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.vtick.minor::before {
+  content: "";
+  display: block;
+  width: 8px; height: 2px;
+  margin: 0 auto;
+  background: var(--line);
+}
+.vtick.on { color: var(--creature); }
+#vmarker {
+  position: absolute;
+  left: 3px; right: 3px;
+  height: 20px;
+  margin-bottom: -10px;
+  border-radius: 10px;
+  border: 2px solid var(--hot);
+  bottom: 50%;
+}
+.cap { position: absolute; right: 12px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
+.cap.up { top: 10px; }
+.cap.down { bottom: 10px; }
+
+.row { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* 연주 패드 */
+#pad {
+  position: relative;
+  flex: 2 1 130px;
+  min-height: 120px;
+  border-radius: 24px;
+  background: var(--panel);
+  border: 2px dashed var(--line);
+  touch-action: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+}
+#pad.live { border-style: solid; border-color: var(--creature); background: #4259e0; }
+#hint { font-family: var(--font-display); font-size: 18px; margin: 0; pointer-events: none; }
+#sub { margin: 0; color: var(--ink-soft); max-width: 30ch; pointer-events: none; text-wrap: balance; }
+#start {
+  border: 0;
+  background: var(--creature);
+  color: var(--bg-deep);
+  font-family: var(--font-display);
+  font-size: 22px;
+  padding: 12px 34px;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 5px 0 var(--creature-shade);
+}
+#start:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--creature-shade); }
+.ring, .dot { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
+.ring { width: 180px; height: 180px; margin: -90px 0 0 -90px; border: 2px solid var(--line); }
+.dot { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: var(--creature); opacity: .9; }
+#pad.live .ring, #pad.live .dot { display: block; }
+#notice {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-soft);
+  min-height: 1.45em;
+  text-align: center;
+  text-wrap: balance;
+}
+#notice.warn { color: var(--creature); }
+
+/* 설정 창 */
+.sheet {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 22, 80, .62);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 10;
+}
+.sheet-panel {
+  width: 100%;
+  max-width: 520px;
+  max-height: 92%;
+  overflow-y: auto;
+  background: var(--bg-deep);
+  border-top: 1.5px solid var(--line);
+  border-radius: 22px 22px 0 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.sheet-head { display: flex; align-items: center; justify-content: space-between; }
+.sheet-head h2 { font-family: var(--font-display); font-weight: 400; font-size: 20px; margin: 0; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.label { font-weight: 600; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.help { margin: 0; font-size: 12px; color: var(--ink-soft); }
+.stepper {
+  display: flex;
+  align-items: center;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.stepper button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; font-weight: 600; }
+.stepper span { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
