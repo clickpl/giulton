@@ -1,4 +1,4 @@
-/* 한 화면 악기. 위에서부터 광고 자리 → 제목과 모드 → 모드별 화면(터치: 얼굴과 가로 음계, 기울기: 수평선과 세로 음계) → 스냅 → 연주 패드.
+/* 한 화면 악기. 위에서부터 제목과 모드 → 모드별 화면(터치: 얼굴과 가로 음계, 기울기: 수평선과 세로 음계) → 스냅 → 연주 패드 → 광고 자리.
    코발트 바탕 한 가지 테마로 고정. */
 :root {
   color-scheme: light;
@@ -76,11 +76,11 @@ h1 {
 .chip[aria-pressed="true"] { background: var(--creature); border-color: var(--creature); color: var(--bg-deep); font-weight: 600; }
 #modeBtn { background: var(--ink); border-color: var(--ink); color: var(--bg-deep); font-weight: 600; }
 
-/* 모드별 화면 */
+/* 모드별 화면. 패드(1.6)보다 넓게(3.4) 쓴다 */
 .stage {
   position: relative;
-  flex: 3 1 210px;
-  min-height: 200px;
+  flex: 3.4 1 230px;
+  min-height: 220px;
   display: flex;
   flex-direction: column;
 }
@@ -104,7 +104,7 @@ h1 {
 
 #viewTouch { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .face { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.face svg { height: 100%; max-height: 230px; width: auto; max-width: 100%; overflow: visible; }
+.face svg { height: 100%; max-height: 300px; width: auto; max-width: 100%; overflow: visible; }
 #creature { transform-origin: 100px 110px; }
 
 .ruler { position: relative; height: 46px; margin: 0 16px; flex: none; }
@@ -219,8 +219,8 @@ h1 {
 /* 연주 패드 */
 #pad {
   position: relative;
-  flex: 2 1 130px;
-  min-height: 120px;
+  flex: 1.6 1 104px;
+  min-height: 96px;
   border-radius: 24px;
   background: var(--panel);
   border: 2px dashed var(--line);
