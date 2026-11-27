@@ -1,24 +1,29 @@
-/* 한 화면 악기. 위에서부터 제목과 모드 → 모드별 화면(터치: 얼굴과 가로 음계, 기울기: 수평선과 세로 음계) → 스냅 → 연주 패드 → 광고 자리.
-   코발트 바탕 한 가지 테마로 고정. */
+/* 한 화면 악기. 위에서부터 제목과 모드 → 모드별 화면(터치: 얼굴과 가로 유리관, 기울기: 세로 유리관과 물) → 스냅 → 연주 패드 → 광고 자리.
+   유리관과 색이 변하는 물이 주인공이고, 유리 느낌은 반투명 색과 하이라이트로만 낸다(흐림 효과 없음). */
 :root {
   color-scheme: light;
   --bg: #2b3fbf;
   --bg-deep: #1f2e94;
-  --panel: #3a50d6;
   --ink: #fff8e6;
-  --ink-soft: rgba(255, 248, 230, .66);
-  --line: rgba(255, 248, 230, .26);
+  --ink-soft: rgba(255, 248, 230, .68);
+  --line: rgba(255, 248, 230, .3);
   --creature: #ffd84a;
   --creature-shade: #f0bd1f;
-  --hot: #ff6b4a;
+  --glass: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06));
+  --glass-edge: rgba(255, 255, 255, .5);
+  --water: linear-gradient(180deg, #4fe3ff 0, #3f9bff 45%, #5b6bff 100%);
   --font-display: "Jua", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 }
+/* 물 색은 90초에 한 바퀴 돈다 */
+@keyframes hueshift { from { filter: hue-rotate(0deg); } to { filter: hue-rotate(360deg); } }
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
+html { background: #1b2580; }
 body {
-  background: var(--bg);
+  background: linear-gradient(170deg, #3449cf 0%, #2534a6 55%, #1b2580 100%);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 14px;
@@ -65,8 +70,8 @@ h1 {
 }
 .head-actions { display: flex; gap: 8px; }
 .chip {
-  border: 1.5px solid var(--line);
-  background: transparent;
+  border: 1.5px solid var(--glass-edge);
+  background: var(--glass);
   border-radius: 999px;
   padding: 7px 13px;
   font-weight: 500;
@@ -84,14 +89,15 @@ h1 {
   display: flex;
   flex-direction: column;
 }
-/* 세로 음계는 반음 사이가 글자 높이(12px)보다 넓어야 미·파가 겹치지 않는다: (300 - 52) / 19 = 13px */
+/* 세로 눈금은 반음 사이가 글자 높이(12px)보다 넓어야 미·파가 겹치지 않는다: (300 - 52) / 19 = 13px */
 .stage.tilt { min-height: 300px; }
 .readout {
   position: absolute;
   top: 8px; left: 12px;
-  z-index: 2;
+  z-index: 3;
   font-family: var(--font-display);
   font-size: 26px;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: baseline;
@@ -101,19 +107,53 @@ h1 {
 }
 .readout.on { opacity: 1; }
 .readout small { font-family: var(--font-body); font-size: 12px; color: var(--ink-soft); }
+/* 기울기 모드에서는 유리관 오른쪽에 크게 */
+.stage.tilt .readout {
+  left: calc(50% + 72px);
+  top: 50%;
+  transform: translateY(-50%);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  font-size: 40px;
+}
 
+/* ---- 터치 모드: 얼굴과 가로 유리관 ---- */
 #viewTouch { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 .face { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .face svg { height: 100%; max-height: 300px; width: auto; max-width: 100%; overflow: visible; }
 #creature { transform-origin: 100px 110px; }
 
-.ruler { position: relative; height: 46px; margin: 0 16px; flex: none; }
-.ruler::before {
+.ruler { position: relative; height: 52px; margin: 0 16px; flex: none; }
+.htube {
+  position: absolute;
+  left: 0; right: 0; top: 4px;
+  height: 20px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--glass);
+  border: 2px solid var(--glass-edge);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 4px 14px rgba(10, 16, 70, .4);
+}
+/* 물은 왼쪽 끝에서 지금 음까지 찬다. 위치(left)는 스크립트가 정한다 */
+#marker { position: absolute; top: 0; bottom: 0; left: 50%; width: 0; }
+#marker::before {
   content: "";
   position: absolute;
-  left: 0; right: 0; top: 13px;
-  height: 2px;
-  background: var(--line);
+  top: 0; bottom: 0; right: 0;
+  width: 100vw;
+  background: linear-gradient(270deg, #4fe3ff 0, #3f9bff 140px, #5b6bff 360px);
+  animation: hueshift 90s linear infinite;
+}
+#marker::after {
+  content: "";
+  position: absolute;
+  top: 50%; left: 0;
+  width: 12px; height: 12px;
+  margin: -6px 0 0 -8px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px rgba(255, 255, 255, .9);
 }
 .tick {
   position: absolute;
@@ -122,43 +162,46 @@ h1 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   font-family: var(--font-display);
   font-size: 13px;
+  line-height: 1.2;
   color: var(--ink-soft);
   white-space: nowrap;
 }
 .tick::before {
   content: "";
-  width: 2px; height: 10px;
-  margin-top: 9px;
+  width: 2px; height: 6px;
+  margin-top: 26px;
   background: var(--line);
   border-radius: 1px;
 }
-.tick.minor::before { height: 5px; margin-top: 11px; }
-.tick.on { color: var(--creature); }
-.tick.on::before { background: var(--creature); }
-#marker {
-  position: absolute;
-  top: 5px;
-  width: 18px; height: 18px;
-  margin-left: -9px;
-  border-radius: 50%;
-  background: var(--hot);
-  border: 3px solid var(--ink);
-  left: 50%;
-  z-index: 1;
-}
+.tick.minor::before { height: 3px; }
+.tick.on { color: #fff; }
+.tick.on::before { background: #fff; }
 
-#viewTilt {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  border-radius: 20px;
-  overflow: hidden;
-  background: var(--bg-deep);
-  border: 1.5px solid var(--line);
+/* ---- 기울기 모드: 세로 유리관과 물 ---- */
+#viewTilt { flex: 1; min-height: 0; position: relative; }
+#viewTilt::before {
+  content: "";
+  position: absolute;
+  inset: 6% 12%;
+  background: radial-gradient(closest-side, rgba(79, 227, 255, .34), rgba(79, 227, 255, 0));
+  animation: hueshift 90s linear infinite;
+  pointer-events: none;
 }
+.tube {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: calc(50% - 56px);
+  width: 112px;
+  border-radius: 56px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .05) 42%, rgba(255, 255, 255, .13));
+  border: 2px solid var(--glass-edge);
+  box-shadow: inset 0 0 20px rgba(255, 255, 255, .16), 0 12px 30px rgba(10, 16, 70, .45);
+}
+/* 물 높이(top)와 기울기(rotate)는 스크립트가 정한다 */
 #water {
   position: absolute;
   left: -100%;
@@ -166,64 +209,87 @@ h1 {
   height: 300%;
   top: 50%;
   transform-origin: 50% 0;
-  border-top: 3px solid var(--creature);
-  background:
-    repeating-linear-gradient(135deg, rgba(255, 216, 74, .22) 0 3px, transparent 3px 14px),
-    rgba(58, 80, 214, .8);
+  border-top: 3px solid rgba(255, 255, 255, .8);
+  background: var(--water);
+  background-size: 100% 34%;
+  background-repeat: no-repeat;
+  background-color: #5b6bff;
+  animation: hueshift 90s linear infinite;
 }
-.pill {
+.shine {
   position: absolute;
-  left: 50%;
-  top: 10px; bottom: 10px;
-  width: 56px;
-  margin-left: -28px;
-  border-radius: 28px;
-  background: var(--bg);
-  border: 2px solid var(--ink);
+  top: 26px; bottom: 26px;
+  left: 14px;
+  width: 11px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .8), rgba(255, 255, 255, .12));
+  pointer-events: none;
 }
-#pillInner { position: absolute; left: 0; right: 0; top: 16px; bottom: 16px; }
+/* 눈금: 유리관 왼쪽에 음이름과 금. 세로 범위는 물이 움직이는 범위와 같다(위아래 26px 안쪽) */
+#pillInner {
+  position: absolute;
+  top: 26px; bottom: 26px;
+  left: calc(50% - 56px - 66px);
+  width: 178px;
+  pointer-events: none;
+  z-index: 2;
+}
 .vtick {
   position: absolute;
-  left: 0; right: 0;
-  text-align: center;
+  left: 0;
+  width: 60px;
   transform: translateY(50%);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
   font-family: var(--font-display);
   font-size: 12px;
   line-height: 1;
   color: var(--ink-soft);
   white-space: nowrap;
 }
-.vtick.minor::before {
+.vtick::after {
   content: "";
-  display: block;
-  width: 8px; height: 2px;
-  margin: 0 auto;
+  flex: none;
+  width: 10px; height: 2px;
+  border-radius: 1px;
   background: var(--line);
 }
-.vtick.on { color: var(--creature); }
+.vtick.minor::after { width: 5px; }
+.vtick.on { color: #fff; }
+.vtick.on::after { background: #fff; }
+/* 지금 나는 음 높이를 유리관 위에 점선으로 */
 #vmarker {
   position: absolute;
-  left: 3px; right: 3px;
-  height: 20px;
-  margin-bottom: -10px;
-  border-radius: 10px;
-  border: 2px solid var(--hot);
+  right: 10px;
+  width: 92px;
+  height: 0;
+  margin-bottom: -1px;
+  border-top: 2px dashed rgba(255, 255, 255, .9);
   bottom: 50%;
 }
-.cap { position: absolute; right: 12px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
-.cap.up { top: 10px; }
-.cap.down { bottom: 10px; }
+.cap {
+  position: absolute;
+  left: calc(50% + 72px);
+  font-size: 12px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.cap.up { top: 8px; }
+.cap.down { bottom: 8px; }
 
 .row { flex: none; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-/* 연주 패드 */
+/* ---- 연주 패드 ---- */
 #pad {
   position: relative;
   flex: 1.6 1 104px;
   min-height: 96px;
   border-radius: 24px;
-  background: var(--panel);
-  border: 2px dashed var(--line);
+  background: var(--glass);
+  border: 1.5px solid var(--glass-edge);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4), inset 0 -24px 30px rgba(20, 30, 120, .28), 0 8px 22px rgba(10, 16, 70, .35);
   touch-action: none;
   overflow: hidden;
   display: flex;
@@ -234,7 +300,10 @@ h1 {
   padding: 12px;
   text-align: center;
 }
-#pad.live { border-style: solid; border-color: var(--creature); background: #4259e0; }
+#pad.live {
+  border-color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, .1));
+}
 #hint { font-family: var(--font-display); font-size: 18px; margin: 0; pointer-events: none; }
 #sub { margin: 0; color: var(--ink-soft); max-width: 30ch; pointer-events: none; text-wrap: balance; }
 #start {
@@ -251,7 +320,7 @@ h1 {
 #start:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--creature-shade); }
 .ring, .dot { position: absolute; border-radius: 50%; pointer-events: none; display: none; }
 .ring { width: 180px; height: 180px; margin: -90px 0 0 -90px; border: 2px solid var(--line); }
-.dot { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: var(--creature); opacity: .9; }
+.dot { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: rgba(255, 255, 255, .85); box-shadow: 0 0 18px rgba(255, 255, 255, .7); }
 #pad.live .ring, #pad.live .dot { display: block; }
 #notice {
   flex: none;
@@ -264,7 +333,7 @@ h1 {
 }
 #notice.warn { color: var(--creature); }
 
-/* 설정 창 */
+/* ---- 설정 창 ---- */
 .sheet {
   position: fixed;
   inset: 0;
@@ -280,7 +349,7 @@ h1 {
   max-height: 92%;
   overflow-y: auto;
   background: var(--bg-deep);
-  border-top: 1.5px solid var(--line);
+  border-top: 1.5px solid var(--glass-edge);
   border-radius: 22px 22px 0 0;
   padding: 16px;
   display: flex;
@@ -296,9 +365,13 @@ h1 {
 .stepper {
   display: flex;
   align-items: center;
-  border: 1.5px solid var(--line);
+  border: 1.5px solid var(--glass-edge);
   border-radius: 999px;
   overflow: hidden;
 }
 .stepper button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; font-weight: 600; }
 .stepper span { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  #water, #marker::before, #viewTilt::before { animation: none; }
+}
